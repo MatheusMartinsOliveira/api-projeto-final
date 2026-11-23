@@ -1,15 +1,19 @@
-// Controller: as regras de cada operação do recurso "eventos".
-import { eventos } from '../data/eventos.js';
+// Controller: as regras de cada operação de eventos. Os dados vêm do banco (Prisma).
+import { prisma } from '../lib/prisma.js';
 
 // GET /api/eventos
-export function listar(req, res) {
+export async function listar(req, res) {
+  const eventos = await prisma.evento.findMany({ orderBy: { id: 'asc' } });
   res.json(eventos);
 }
 
 // GET /api/eventos/:id
-export function buscarPorId(req, res) {
+export async function buscarPorId(req, res) {
   const id = Number(req.params.id);
-  const evento = eventos.find((e) => e.id === id);
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ erro: 'O id precisa ser um número' });
+  }
+  const evento = await prisma.evento.findUnique({ where: { id } });
   if (!evento) {
     return res.status(404).json({ erro: 'Evento não encontrado' });
   }
@@ -17,47 +21,79 @@ export function buscarPorId(req, res) {
 }
 
 // POST /api/eventos
-export function criar(req, res) {
+export async function criar(req, res) {
   // req.body vem vazio (undefined) se o cliente não enviar JSON; ?? {} evita o erro
-  const { titulo, prioridade, status } = req.body ?? {};
+  const { titulo, local, dataHora, capacidade, preco, status, categoriaId } = req.body ?? {};
   if (!titulo) {
     return res.status(400).json({ erro: 'O campo titulo é obrigatório' });
   }
-  const novoId = eventos.length > 0 ? eventos[eventos.length - 1].id + 1 : 1;
-  const novo = {
-    id: novoId,
-    titulo,
-    prioridade: prioridade ?? 'media',
-    status: status ?? 'aberto',
-  };
-  eventos.push(novo);
+  if (dataHora !== undefined && Number.isNaN(Date.parse(dataHora))) {
+    return res.status(400).json({ erro: 'O campo dataHora precisa ser uma data, como 2026-12-05T18:00' });
+  }
+  if (!categoriaId) {
+    return res.status(400).json({ erro: 'O campo categoriaId é obrigatório' });
+  }
+  const categoria = await prisma.categoria.findUnique({ where: { id: Number(categoriaId) } });
+  if (!categoria) {
+    return res.status(400).json({ erro: 'categoriaId não existe' });
+  }
+  // campos que não chegaram ficam undefined: o banco usa o valor padrão ou deixa vazio
+  const novo = await prisma.evento.create({
+    data: {
+      titulo,
+      local,
+      dataHora: dataHora === undefined ? undefined : new Date(dataHora),
+      capacidade,
+      preco,
+      status,
+      categoriaId: categoria.id,
+    },
+  });
   res.status(201).json(novo);
 }
 
 // PUT /api/eventos/:id
-export function atualizar(req, res) {
+export async function atualizar(req, res) {
   const id = Number(req.params.id);
-  const posicao = eventos.findIndex((c) => c.id === id);
-  if (posicao === -1) {
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ erro: 'O id precisa ser um número' });
+  }
+  const existe = await prisma.evento.findUnique({ where: { id } });
+  if (!existe) {
     return res.status(404).json({ erro: 'Evento não encontrado' });
   }
   const dados = req.body ?? {};
   if (dados.titulo === '') {
     return res.status(400).json({ erro: 'O campo titulo não pode ficar vazio' });
   }
-  // junta o que já existia com o que chegou; o id nunca muda
-  const atualizado = { ...eventos[posicao], ...dados, id };
-  eventos[posicao] = atualizado;
+  if (dados.dataHora !== undefined && Number.isNaN(Date.parse(dados.dataHora))) {
+    return res.status(400).json({ erro: 'O campo dataHora precisa ser uma data, como 2026-12-05T18:00' });
+  }
+  // campos que não chegaram ficam undefined, e o Prisma não os altera
+  const atualizado = await prisma.evento.update({
+    where: { id },
+    data: {
+      titulo: dados.titulo,
+      local: dados.local,
+      dataHora: dados.dataHora === undefined ? undefined : new Date(dados.dataHora),
+      capacidade: dados.capacidade,
+      preco: dados.preco,
+      status: dados.status,
+    },
+  });
   res.json(atualizado);
 }
 
 // DELETE /api/eventos/:id
-export function excluir(req, res) {
+export async function excluir(req, res) {
   const id = Number(req.params.id);
-  const posicao = eventos.findIndex((c) => c.id === id);
-  if (posicao === -1) {
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ erro: 'O id precisa ser um número' });
+  }
+  const existe = await prisma.evento.findUnique({ where: { id } });
+  if (!existe) {
     return res.status(404).json({ erro: 'Evento não encontrado' });
   }
-  eventos.splice(posicao, 1);
+  await prisma.evento.delete({ where: { id } });
   res.status(204).send();
 }
