@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node src/server.js",
-    "seed": "node --env-file=.env prisma/seed.js"
+    "seed": "node --env-file=.env prisma/seed.js",
+    "segredo": "node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\""
   },
   "repository": {
     "type": "git",
