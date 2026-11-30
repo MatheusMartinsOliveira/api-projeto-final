@@ -1,11 +1,15 @@
 // app.js: monta a aplicação Express (middlewares e rotas).
 import express from 'express';
-import eventosRoutes from './routes/eventosRoutes.js';
+import cors from 'cors';
+import authRoutes from './routes/authRoutes.js';
 import categoriasRoutes from './routes/categoriasRoutes.js';
+import eventosRoutes from './routes/eventosRoutes.js';
 import { ErroApi } from './erros.js';
 
 const app = express();
 
+// Libera o front-end (outro endereço) para chamar a API
+app.use(cors());
 // Permite receber JSON no corpo das requisições (req.body)
 app.use(express.json());
 
@@ -15,9 +19,14 @@ app.get('/health', (req, res) => {
 
 app.get('/', (req, res) => {
   res.json({
-    nome: 'API Ticketeria EventFlow',
-    versao: '0.2.0',
+    nome: 'API Ticketeira de Eventos',
+    versao: '1.0.0',
     rotas: [
+      'POST /api/auth/cadastro',
+      'POST /api/auth/login',
+      'GET /api/auth/me',
+      'GET /api/categorias',
+      'POST /api/categorias',
       'GET /api/eventos',
       'GET /api/eventos/:id',
       'POST /api/eventos',
@@ -27,11 +36,11 @@ app.get('/', (req, res) => {
   });
 });
 
-// Todas as rotas de eventos começam com /api/eventos
-app.use('/api/eventos', eventosRoutes);
+app.use('/api/auth', authRoutes);
 app.use('/api/categorias', categoriasRoutes);
+app.use('/api/eventos', eventosRoutes);
 
-// Qualquer rota que não existe: 404 em JSON
+// Rota que não existe: 404 no mesmo formato dos outros erros
 app.use((req, res) => {
   res.status(404).json({ erro: `Rota ${req.method} ${req.path} não existe` });
 });
@@ -53,4 +62,5 @@ app.use((erro, req, res, next) => {
   console.error(erro);
   res.status(500).json({ erro: 'Erro interno no servidor' });
 });
+
 export default app;
