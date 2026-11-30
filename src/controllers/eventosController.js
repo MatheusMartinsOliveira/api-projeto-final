@@ -1,75 +1,66 @@
-// Controller: as regras de cada operação de eventos. Os dados vêm do banco (Prisma).
+// Controller de eventos: agora com validação, erros padronizados e a categoria junto.
 import { prisma } from '../lib/prisma.js';
+import { ErroApi } from '../erros.js';
+import { validarEvento, lerId } from '../validacao/eventoValidacao.js';
+
+// traz os dados da categoria junto com cada item
+const incluir = { categoria: true };
+
+async function buscarOuFalhar(id) {
+  const evento = await prisma.evento.findUnique({ where: { id }, include: incluir });
+  if (!evento) {
+    throw new ErroApi(404, 'Evento não encontrado');
+  }
+  return evento;
+}
+
+async function conferirCategoria(categoriaId) {
+  if (categoriaId === undefined) return;
+  const categoria = await prisma.categoria.findUnique({ where: { id: categoriaId } });
+  if (!categoria) {
+    throw new ErroApi(400, 'Dados inválidos', ['categoriaId não existe']);
+  }
+}
 
 // GET /api/eventos
 export async function listar(req, res) {
-  const eventos = await prisma.evento.findMany({ orderBy: { id: 'asc' } });
+  const eventos = await prisma.evento.findMany({ include: incluir, orderBy: { id: 'asc' } });
   res.json(eventos);
 }
 
 // GET /api/eventos/:id
 export async function buscarPorId(req, res) {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ erro: 'O id precisa ser um número' });
-  }
-  const evento = await prisma.evento.findUnique({ where: { id } });
-  if (!evento) {
-    return res.status(404).json({ erro: 'Evento não encontrado' });
-  }
+  const evento = await buscarOuFalhar(lerId(req.params.id));
   res.json(evento);
 }
 
 // POST /api/eventos
 export async function criar(req, res) {
-  // req.body vem vazio (undefined) se o cliente não enviar JSON; ?? {} evita o erro
-  const { titulo, local, dataHora, capacidade, preco, status, categoriaId } = req.body ?? {};
-  if (!titulo) {
-    return res.status(400).json({ erro: 'O campo titulo é obrigatório' });
-  }
-  if (dataHora !== undefined && Number.isNaN(Date.parse(dataHora))) {
-    return res.status(400).json({ erro: 'O campo dataHora precisa ser uma data, como 2026-12-05T18:00' });
-  }
-  if (!categoriaId) {
-    return res.status(400).json({ erro: 'O campo categoriaId é obrigatório' });
-  }
-  const categoria = await prisma.categoria.findUnique({ where: { id: Number(categoriaId) } });
-  if (!categoria) {
-    return res.status(400).json({ erro: 'categoriaId não existe' });
-  }
-  // campos que não chegaram ficam undefined: o banco usa o valor padrão ou deixa vazio
+  const dados = req.body ?? {};
+  validarEvento(dados);
+  await conferirCategoria(dados.categoriaId);
   const novo = await prisma.evento.create({
     data: {
-      titulo,
-      local,
-      dataHora: dataHora === undefined ? undefined : new Date(dataHora),
-      capacidade,
-      preco,
-      status,
-      categoriaId: categoria.id,
+      titulo: dados.titulo,
+      local: dados.local,
+      dataHora: dados.dataHora === undefined ? undefined : new Date(dados.dataHora),
+      capacidade: dados.capacidade,
+      preco: dados.preco,
+      status: dados.status,
+      categoriaId: dados.categoriaId,
     },
+    include: incluir,
   });
   res.status(201).json(novo);
 }
 
 // PUT /api/eventos/:id
 export async function atualizar(req, res) {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ erro: 'O id precisa ser um número' });
-  }
-  const existe = await prisma.evento.findUnique({ where: { id } });
-  if (!existe) {
-    return res.status(404).json({ erro: 'Evento não encontrado' });
-  }
+  const id = lerId(req.params.id);
+  await buscarOuFalhar(id);
   const dados = req.body ?? {};
-  if (dados.titulo === '') {
-    return res.status(400).json({ erro: 'O campo titulo não pode ficar vazio' });
-  }
-  if (dados.dataHora !== undefined && Number.isNaN(Date.parse(dados.dataHora))) {
-    return res.status(400).json({ erro: 'O campo dataHora precisa ser uma data, como 2026-12-05T18:00' });
-  }
-  // campos que não chegaram ficam undefined, e o Prisma não os altera
+  validarEvento(dados, true);
+  await conferirCategoria(dados.categoriaId);
   const atualizado = await prisma.evento.update({
     where: { id },
     data: {
@@ -79,21 +70,31 @@ export async function atualizar(req, res) {
       capacidade: dados.capacidade,
       preco: dados.preco,
       status: dados.status,
+      categoriaId: dados.categoriaId,
     },
+    include: incluir,
   });
   res.json(atualizado);
 }
 
 // DELETE /api/eventos/:id
 export async function excluir(req, res) {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ erro: 'O id precisa ser um número' });
-  }
-  const existe = await prisma.evento.findUnique({ where: { id } });
-  if (!existe) {
-    return res.status(404).json({ erro: 'Evento não encontrado' });
-  }
+  const id = lerId(req.params.id);
+  await buscarOuFalhar(id);
   await prisma.evento.delete({ where: { id } });
   res.status(204).send();
+}
+
+// Extensão opcional · PATCH /api/eventos/:id/status
+const STATUS_VALIDOS = ['rascunho', 'publicado', 'esgotado', 'encerrado'];
+
+export async function alterarStatus(req, res) {
+  const id = lerId(req.params.id);
+  await buscarOuFalhar(id);
+  const { status } = req.body ?? {};
+  if (!STATUS_VALIDOS.includes(status)) {
+    throw new ErroApi(400, 'Dados inválidos', [`status precisa ser: ${STATUS_VALIDOS.join(', ')}`]);
+  }
+  const atualizado = await prisma.evento.update({ where: { id }, data: { status }, include: incluir });
+  res.json(atualizado);
 }
