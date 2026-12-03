@@ -28,6 +28,9 @@ export function validarEvento(dados, parcial = false) {
   if (!parcial || dados.categoriaId !== undefined) {
     if (!Number.isInteger(dados.categoriaId) || dados.categoriaId <= 0) erros.push('categoriaId é obrigatório e precisa ser um número inteiro');
   }
+  if (dados.descricao !== undefined && dados.descricao !== null) {
+    if (typeof dados.descricao !== 'string') erros.push('descricao precisa ser um texto');
+  }
   if (erros.length > 0) {
     throw new ErroApi(400, 'Dados inválidos', erros);
   }

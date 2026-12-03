@@ -5,6 +5,7 @@ import authRoutes from './routes/authRoutes.js';
 import categoriasRoutes from './routes/categoriasRoutes.js';
 import eventosRoutes from './routes/eventosRoutes.js';
 import { ErroApi } from './erros.js';
+import ingressosRoutes from './routes/ingressosRoutes.js';
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.get('/', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/categorias', categoriasRoutes);
 app.use('/api/eventos', eventosRoutes);
+app.use('/api/ingressos', ingressosRoutes);
 
 // Rota que não existe: 404 no mesmo formato dos outros erros
 app.use((req, res) => {
