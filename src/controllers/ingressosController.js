@@ -2,6 +2,8 @@ import { prisma } from '../lib/prisma.js';
 import { ErroApi } from '../erros.js';
 import { lerId } from '../validacao/eventoValidacao.js';
 
+const LIMITE_POR_PESSOA = 10;
+
 // POST /api/eventos/:id/ingressos (login)
 export async function comprar(req, res) {
   const eventoId = lerId(req.params.id);
@@ -10,6 +12,15 @@ export async function comprar(req, res) {
   if (evento.dataHora && evento.dataHora < new Date()) {
     throw new ErroApi(409, 'Evento encerrado');
   }
+
+  // limite por pessoa
+  const jaComprados = await prisma.ingresso.count({
+    where: { eventoId, usuarioId: req.usuario.id },
+  });
+  if (jaComprados >= LIMITE_POR_PESSOA) {
+    throw new ErroApi(409, `Limite de ${LIMITE_POR_PESSOA} ingressos por pessoa neste evento`);
+  }
+
   if (evento.capacidade !== null) {
     const vendidos = await prisma.ingresso.count({ where: { eventoId } });
     if (vendidos >= evento.capacidade) throw new ErroApi(409, 'Ingressos esgotados');
