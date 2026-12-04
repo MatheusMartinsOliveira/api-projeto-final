@@ -5,7 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import { ErroApi } from '../erros.js';
 
 // dados do usuário que podem sair na resposta (nunca o senhaHash)
-const publico = { id: true, nome: true, email: true, criadoEm: true };
+const publico = { id: true, nome: true, email: true, cargo: true, criadoEm: true };
 
 // POST /api/auth/cadastro
 export async function cadastrar(req, res) {
@@ -43,7 +43,7 @@ export async function login(req, res) {
     process.env.JWT_SECRET,
     { expiresIn: '8h' },
   );
-  res.json({ token, usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email } });
+  res.json({ token, usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email, cargo: usuario.cargo } });
 }
 
 // GET /api/auth/me (precisa de token)

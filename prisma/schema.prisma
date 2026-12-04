@@ -11,6 +11,7 @@ model Usuario {
   nome      String
   email     String   @unique
   senhaHash String
+  cargo     String   @default("cliente")
   criadoEm  DateTime @default(now())
   ingressos Ingresso[]
 
