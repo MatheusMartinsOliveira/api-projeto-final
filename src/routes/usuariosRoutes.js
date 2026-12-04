@@ -1,17 +1,14 @@
-import { Router } from "express";
-import {
-  listarUsuarios,
-  buscarUsuarioPorId,
-  criarUsuario,
-  atualizarUsuario,
-  deletarUsuario,
-} from "../controllers/eventosController.js";
+// Routes de usuários: tudo aqui exige login E cargo admin.
+import { Router } from 'express';
+import { listar, alterarCargo, excluir } from '../controllers/usuariosController.js';
+import { autenticar } from '../middlewares/autenticar.js';
+import { soAdmin } from '../middlewares/soAdmin.js';
 
 const router = Router();
-router.get("/usuarios", listarUsuarios);
-router.get("/usuarios/:id", buscarUsuarioPorId);
-router.post("/usuarios", criarUsuario);
-router.put("/usuarios/:id", atualizarUsuario);
-router.delete("/usuarios/:id", deletarUsuario);
+
+router.use(autenticar, soAdmin);
+router.get('/', listar);
+router.patch('/:id/cargo', alterarCargo);
+router.delete('/:id', excluir);
 
 export default router;

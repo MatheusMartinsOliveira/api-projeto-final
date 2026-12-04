@@ -1,13 +1,13 @@
+// Controller de usuários (só admin): listar contas, mudar cargo e excluir.
 import { prisma } from '../lib/prisma.js';
 import { ErroApi } from '../erros.js';
 import { lerId } from '../validacao/eventoValidacao.js';
 
-
 const CARGOS_VALIDOS = ['cliente', 'admin'];
 const publico = { id: true, nome: true, email: true, cargo: true, criadoEm: true };
 
-// GET Listar Usuarios
-export async function listarUsuarios(req, res) {
+// GET /api/usuarios
+export async function listar(req, res) {
   const usuarios = await prisma.usuario.findMany({
     select: { ...publico, _count: { select: { ingressos: true } } },
     orderBy: { id: 'asc' },
@@ -28,7 +28,7 @@ export async function alterarCargo(req, res) {
   if (!CARGOS_VALIDOS.includes(cargo)) {
     throw new ErroApi(400, 'Dados inválidos', [`cargo precisa ser: ${CARGOS_VALIDOS.join(', ')}`]);
   }
-
+  // o admin não mexe no próprio cargo: assim o site nunca fica sem admin
   if (id === req.usuario.id) {
     throw new ErroApi(403, 'Você não pode alterar o seu próprio cargo');
   }
@@ -42,58 +42,20 @@ export async function alterarCargo(req, res) {
   res.json(atualizado);
 }
 
-export function buscarUsuarioPorId(req, res) {
-  const id = Number(req.params.id);
-  const usuario = usuarios.find((u) => u.id === id);
-
-  if (!usuario) {
-    return res.status(404).json({ erro: "Usuário não encontrado" });
+// DELETE /api/usuarios/:id
+export async function excluir(req, res) {
+  const id = lerId(req.params.id);
+  if (id === req.usuario.id) {
+    throw new ErroApi(403, 'Você não pode excluir a sua própria conta');
   }
-
-  return res.json(usuario);
-}
-
-export function criarUsuario(req, res) {
-  const { nome, email } = req.body;
-
-  if (!nome || !email) {
-    return res.status(400).json({ erro: "Nome e email são obrigatórios" });
+  const usuario = await prisma.usuario.findUnique({
+    where: { id },
+    include: { _count: { select: { ingressos: true } } },
+  });
+  if (!usuario) throw new ErroApi(404, 'Usuário não encontrado');
+  if (usuario._count.ingressos > 0) {
+    throw new ErroApi(409, 'Esta conta tem ingressos e não pode ser excluída');
   }
-
-  const novoUsuario = {
-    id: usuarios.length + 1,
-    nome,
-    email,
-  };
-
-  usuarios.push(novoUsuario);
-  return res.status(201).json(novoUsuario);
-}
-
-export function atualizarUsuario(req, res) {
-  const id = Number(req.params.id);
-  const usuario = usuarios.find((u) => u.id === id);
-
-  if (!usuario) {
-    return res.status(404).json({ erro: "Usuário não encontrado" });
-  }
-
-  const { nome, email } = req.body;
-
-  if (nome) usuario.nome = nome;
-  if (email) usuario.email = email;
-
-  return res.json(usuario);
-}
-
-export function deletarUsuario(req, res) {
-  const id = Number(req.params.id);
-  const index = usuarios.findIndex((u) => u.id === id);
-
-  if (index === -1) {
-    return res.status(404).json({ erro: "Usuário não encontrado" });
-  }
-
-  usuarios.splice(index, 1);
-  return res.status(204).send();
+  await prisma.usuario.delete({ where: { id } });
+  res.status(204).send();
 }
